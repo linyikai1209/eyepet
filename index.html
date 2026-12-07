@@ -19,28 +19,17 @@
     width: 100vw; height: 100vw; max-width: 100vh; max-height: 100vh;
     display: block; touch-action: none;
   }
-  /* 首次進入的純視覺喚醒微光點 */
-  #wake-dot {
-    position: absolute; width: 22px; height: 22px; border-radius: 50%;
-    background: #00E5FF; box-shadow: 0 0 30px #00E5FF;
-    animation: pulse 1.5s infinite ease-in-out; cursor: pointer; z-index: 99;
-  }
-  @keyframes pulse {
-    0%, 100% { transform: scale(0.85); opacity: 0.35; }
-    50% { transform: scale(1.4); opacity: 1; }
-  }
 </style>
 </head>
 <body>
 
-<div id="wake-dot"></div>
 <canvas id="c" width="320" height="320"></canvas>
 
 <script>
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
-const wakeDot = document.getElementById('wake-dot');
-let isAwake = false;
+let isAwake = true;
+let hardwareInitialized = false;
 
 // ==========================================
 // 1. 純程式碼即時合成電子萌寵音效 (Web Audio API)
@@ -440,6 +429,7 @@ const EyePet = (function() {
 let tiltX = 0, tiltY = 0;
 let isUpsideDown = false, stillTime = 0;
 let lastAccel = { x: 0, y: 0, z: 0 };
+let shakeHits = 0, lastShakeAt = 0, lastDizzyAt = 0;
 
 function onOrientation(e) {
   tiltX = Math.max(-25, Math.min(25, (e.gamma || 0) * 0.9));
@@ -454,19 +444,33 @@ function onMotion(e) {
   const dy = Math.abs((acc.y || 0) - lastAccel.y);
   const dz = Math.abs((acc.z || 0) - lastAccel.z);
   const m = dx + dy + dz;
+  const now = performance.now();
 
-  if (m > 18) {
-    EyePet.triggerAction('dizzy', 2800, 3);
-    Sound.wobble(); // 暈眩彈簧音！
-    if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+  // 提高晃動門檻且需連續晃動兩次才觸發暈眩，避免拿手機或輕微移動誤觸
+  if (m > 34) {
+    if (now - lastShakeAt < 450) {
+      shakeHits++;
+    } else {
+      shakeHits = 1;
+    }
+    lastShakeAt = now;
+
+    if (shakeHits >= 2 && now - lastDizzyAt > 1800) {
+      shakeHits = 0;
+      lastDizzyAt = now;
+      EyePet.triggerAction('dizzy', 2800, 3);
+      Sound.wobble(); // 暈眩彈簧音！
+      if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+    }
   }
-  if (m < 1.0) stillTime += 100; else stillTime = 0;
+  if (m < 1.2) stillTime += 100; else stillTime = 0;
   lastAccel = { x: acc.x || 0, y: acc.y || 0, z: acc.z || 0 };
 }
 
-// 點擊喚醒點：一次啟動 AudioContext、麥克風、六軸
-wakeDot.addEventListener('click', async (e) => {
-  e.stopPropagation();
+// 首次觸控時自動初始化音效、麥克風與六軸感應（免喚醒光點）
+async function initHardwareOnce() {
+  if (hardwareInitialized) return;
+  hardwareInitialized = true;
   initAudio();
   setupSpeechRecognition();
 
@@ -491,13 +495,15 @@ wakeDot.addEventListener('click', async (e) => {
   } else {
     window.addEventListener('devicemotion', onMotion);
   }
+}
 
-  Sound.pop();
-  if (navigator.vibrate) navigator.vibrate(50);
-  wakeDot.style.display = 'none';
-  isAwake = true;
-  EyePet.triggerAction('star', 900, 2);
-});
+// 非 iOS 裝置可直接先綁定六軸感應
+if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission !== 'function') {
+  window.addEventListener('deviceorientation', onOrientation);
+}
+if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission !== 'function') {
+  window.addEventListener('devicemotion', onMotion);
+}
 
 // ==========================================
 // 5. 手勢與對話監聽（雙擊 = 講話對話）
@@ -508,7 +514,8 @@ let tapCount = 0, tapTimer = 0, lastTapTime = 0;
 let isPetting = false;
 
 window.addEventListener('pointerdown', e => {
-  if (!isAwake || e.target === wakeDot) return;
+  initHardwareOnce();
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   stillTime = 0; isDown = true; downAt = performance.now();
   strokeDist = 0; strokeVertical = 0;
   lastPos = { x: e.clientX, y: e.clientY };
