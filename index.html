@@ -57,101 +57,124 @@ function initAudio() {
 }
 
 const Sound = {
-  // 輕戳啵啵音 (Pop)
+  // 輕戳柔和氣泡音 (Soft Pop)
   pop() {
     if (!audioCtx) return;
+    const t = audioCtx.currentTime;
     const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(600, audioCtx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(1400, audioCtx.currentTime + 0.08);
-    g.gain.setValueAtTime(0.25, audioCtx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
+    osc.frequency.setValueAtTime(380, t);
+    osc.frequency.exponentialRampToValueAtTime(620, t + 0.09);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.08, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
     osc.connect(g); g.connect(audioCtx.destination);
-    osc.start(); osc.stop(audioCtx.currentTime + 0.09);
+    osc.start(t); osc.stop(t + 0.11);
   },
-  // 撫摸舒緩電子呼嚕 (Purr)
+  // 撫摸舒緩溫柔呼嚕 (Soft Purr)
   purr() {
     if (!audioCtx) return;
-    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(320, audioCtx.currentTime);
-    osc.frequency.linearRampToValueAtTime(540, audioCtx.currentTime + 0.15);
-    g.gain.setValueAtTime(0.15, audioCtx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
-    osc.connect(g); g.connect(audioCtx.destination);
-    osc.start(); osc.stop(audioCtx.currentTime + 0.16);
-  },
-  // 好奇聽你講話啾嚕聲 (Chirp Question)
-  listen() {
-    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
     const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(450, audioCtx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(950, audioCtx.currentTime + 0.12);
-    g.gain.setValueAtTime(0.2, audioCtx.currentTime);
-    g.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.12);
+    osc.frequency.setValueAtTime(220, t);
+    osc.frequency.linearRampToValueAtTime(300, t + 0.22);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.06, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
     osc.connect(g); g.connect(audioCtx.destination);
-    osc.start(); osc.stop(audioCtx.currentTime + 0.13);
+    osc.start(t); osc.stop(t + 0.25);
   },
-  // 歡快電子 R2-D2 合成短琶音 (Happy Beeps)
+  // 好奇聆聽輕柔提示音 (Soft Listen)
+  listen() {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(360, t);
+    osc.frequency.exponentialRampToValueAtTime(520, t + 0.14);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.06, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + 0.16);
+  },
+  // 柔和風鈴短音 (Soft Chime)
   happyBeep() {
     if (!audioCtx) return;
-    const notes = [523, 659, 784, 1046];
+    const notes = [392, 493.88, 587.33];
     notes.forEach((f, i) => {
       const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
       osc.type = 'sine';
       osc.frequency.value = f;
-      const t = audioCtx.currentTime + i * 0.055;
-      g.gain.setValueAtTime(0.15, t);
-      g.gain.exponentialRampToValueAtTime(0.01, t + 0.05);
+      const t = audioCtx.currentTime + i * 0.075;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.05, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
       osc.connect(g); g.connect(audioCtx.destination);
-      osc.start(t); osc.stop(t + 0.055);
+      osc.start(t); osc.stop(t + 0.15);
     });
   },
-  // 氣噗噗電鋸低音 (Angry Buzz)
+  // 輕微撒嬌低哼 (Soft Grumble)
   buzz() {
     if (!audioCtx) return;
+    const t = audioCtx.currentTime;
     const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(140, audioCtx.currentTime);
-    osc.frequency.linearRampToValueAtTime(75, audioCtx.currentTime + 0.22);
-    g.gain.setValueAtTime(0.2, audioCtx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.22);
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(160, t);
+    osc.frequency.linearRampToValueAtTime(115, t + 0.22);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.07, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
     osc.connect(g); g.connect(audioCtx.destination);
-    osc.start(); osc.stop(audioCtx.currentTime + 0.23);
+    osc.start(t); osc.stop(t + 0.25);
   },
-  // 暈眩彈簧波 (Dizzy Wobble)
+  // 柔和暈眩波 (Soft Wobble)
   wobble() {
     if (!audioCtx) return;
+    const t = audioCtx.currentTime;
     const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(700, audioCtx.currentTime);
-    osc.frequency.linearRampToValueAtTime(250, audioCtx.currentTime + 0.35);
-    g.gain.setValueAtTime(0.2, audioCtx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.35);
+    osc.frequency.setValueAtTime(420, t);
+    osc.frequency.linearRampToValueAtTime(240, t + 0.32);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.07, t + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
     osc.connect(g); g.connect(audioCtx.destination);
-    osc.start(); osc.stop(audioCtx.currentTime + 0.36);
+    osc.start(t); osc.stop(t + 0.35);
   }
 };
 
 // ==========================================
-// 2. 語音辨識與可愛奶音說話引擎 (Speech AI)
+// 2. 語音辨識與溫柔說話引擎 (Speech AI)
 // ==========================================
 let isSpeaking = false;
 let isListening = false;
 
-// 萌系娃娃音發聲
+function pickGentleVoice() {
+  const voices = window.speechSynthesis.getVoices() || [];
+  return (
+    voices.find(v => /zh-TW/i.test(v.lang) && /meijia|hsiao|yating|female/i.test(v.name)) ||
+    voices.find(v => /zh-TW/i.test(v.lang)) ||
+    voices.find(v => /zh/i.test(v.lang)) ||
+    null
+  );
+}
+
+// 柔和溫柔的語音發聲
 function speakBabyVoice(text, callback) {
   if (!('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
 
-  // 回答前先彈奏一串輕快的動森電子音節！
   Sound.happyBeep();
 
   const utter = new SpeechSynthesisUtterance(text);
+  const voice = pickGentleVoice();
+  if (voice) utter.voice = voice;
   utter.lang = 'zh-TW';
-  utter.pitch = 1.75; // 升調成超級可愛的幼兒/機器人奶音
-  utter.rate = 1.15;  // 語速輕快活潑
+  utter.pitch = 1.05;  // 自然溫柔的音高，不尖銳刺耳
+  utter.rate = 0.92;   // 放慢語速更顯柔和
+  utter.volume = 0.85; // 柔和音量
   utter.onstart = () => { isSpeaking = true; };
   utter.onend = () => { isSpeaking = false; if (callback) callback(); };
   utter.onerror = () => { isSpeaking = false; };
