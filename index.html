@@ -10,13 +10,14 @@
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body, html {
-    margin: 0; padding: 0; width: 100vw; height: 100vh;
+    margin: 0; padding: 0; width: 100vw; height: 100vh; height: 100dvh;
     background: #000000; overflow: hidden;
     display: flex; align-items: center; justify-content: center;
     user-select: none; -webkit-user-select: none; touch-action: none;
   }
   canvas {
-    width: 100vw; height: 100vw; max-width: 100vh; max-height: 100vh;
+    width: min(100vw, 100vh); height: min(100vw, 100vh);
+    width: min(100dvw, 100dvh); height: min(100dvw, 100dvh);
     display: block; touch-action: none;
   }
 </style>
@@ -431,10 +432,46 @@ let isUpsideDown = false, stillTime = 0;
 let lastAccel = { x: 0, y: 0, z: 0 };
 let shakeHits = 0, lastShakeAt = 0, lastDizzyAt = 0;
 
+function getScreenAngle() {
+  if (screen.orientation && typeof screen.orientation.angle === 'number') {
+    return ((screen.orientation.angle % 360) + 360) % 360;
+  }
+  if (typeof window.orientation === 'number') {
+    return ((window.orientation % 360) + 360) % 360;
+  }
+  return window.innerWidth > window.innerHeight ? 90 : 0;
+}
+
 function onOrientation(e) {
-  tiltX = Math.max(-25, Math.min(25, (e.gamma || 0) * 0.9));
-  tiltY = Math.max(-25, Math.min(25, ((e.beta || 0) - 45) * 0.8));
-  isUpsideDown = ((e.beta || 0) < -25 || (e.beta || 0) > 155);
+  const beta = e.beta || 0;
+  const gamma = e.gamma || 0;
+  const angle = getScreenAngle();
+
+  let rawX = 0, rawY = 0;
+  if (angle === 90) {
+    // 橫向（Home 鍵／底部在右）
+    rawX = beta;
+    rawY = (-gamma) - 45;
+    isUpsideDown = (gamma > 25 || gamma < -155);
+  } else if (angle === 270) {
+    // 橫向（Home 鍵／底部在左）
+    rawX = -beta;
+    rawY = gamma - 45;
+    isUpsideDown = (gamma < -25 || gamma > 155);
+  } else if (angle === 180) {
+    // 直向倒置
+    rawX = -gamma;
+    rawY = (-beta) - 45;
+    isUpsideDown = (beta > 25 || beta < -155);
+  } else {
+    // 標準直向
+    rawX = gamma;
+    rawY = beta - 45;
+    isUpsideDown = (beta < -25 || beta > 155);
+  }
+
+  tiltX = Math.max(-25, Math.min(25, rawX * 0.9));
+  tiltY = Math.max(-25, Math.min(25, rawY * 0.8));
 }
 
 function onMotion(e) {
