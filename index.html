@@ -20,36 +20,15 @@
     height: 100vh; height: 100dvh;
     display: block; touch-action: none;
   }
-  #chat-box {
-    position: fixed; bottom: max(16px, env(safe-area-inset-bottom)); left: 50%;
-    transform: translateX(-50%); width: min(90vw, 360px);
-    display: none; gap: 8px; z-index: 100;
-  }
-  #chat-box.open { display: flex; }
-  #chat-input {
-    flex: 1; padding: 10px 14px; border-radius: 999px;
-    border: 1px solid #00E5FF66; background: rgba(15, 15, 20, 0.92);
-    color: #fff; font-size: 16px; outline: none;
-  }
-  #chat-send {
-    padding: 10px 16px; border-radius: 999px; border: none;
-    background: #00E5FF; color: #000; font-weight: 700; font-size: 14px;
-  }
 </style>
 </head>
 <body>
 
 <canvas id="c" width="320" height="320"></canvas>
-<form id="chat-box">
-  <input id="chat-input" type="text" placeholder="跟 EyePet 說話（可用鍵盤麥克風）…" autocomplete="off">
-  <button id="chat-send" type="submit">送出</button>
-</form>
 
 <script>
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
-const chatBox = document.getElementById('chat-box');
-const chatInput = document.getElementById('chat-input');
 let viewW = window.innerWidth;
 let viewH = window.innerHeight;
 let isAwake = true;
@@ -207,29 +186,29 @@ function setupSpeechRecognition() {
   recognition.onend = () => { isListening = false; };
   recognition.onerror = () => {
     isListening = false;
-    // iOS 獨立桌面模式 (WebClip) 會阻擋網頁直接取用 SpeechRecognition，自動改開對話框
-    openChatFallback();
   };
 }
 
-function openChatFallback() {
-  chatBox.classList.add('open');
-  chatInput.focus();
+const IDLE_PHRASES = [
+  '陪我玩嘛！',
+  '摸摸我好不好？',
+  '你在看什麼呀？',
+  '今天好開心喔！',
+  '嘿嘿，我最喜歡你了！',
+  '戳戳我看看嘛～'
+];
+let nextIdleTalk = 9000;
+let lastTalkAt = 0;
+
+function speakIdlePhrase() {
+  if (!hardwareInitialized || isSpeaking || isListening || EyePet.isBusy()) return;
+  const now = performance.now();
+  if (now - lastTalkAt < 8000) return;
+  lastTalkAt = now;
+  const text = IDLE_PHRASES[Math.floor(Math.random() * IDLE_PHRASES.length)];
+  EyePet.triggerAction('star', 1800, 1);
+  speakBabyVoice(text);
 }
-
-chatBox.addEventListener('submit', e => {
-  e.preventDefault();
-  const text = chatInput.value.trim();
-  chatInput.value = '';
-  chatBox.classList.remove('open');
-  if (text) {
-    initHardwareOnce();
-    handleDialogue(text);
-  }
-});
-
-chatBox.addEventListener('pointerdown', e => e.stopPropagation());
-chatBox.addEventListener('pointerup', e => e.stopPropagation());
 
 function handleDialogue(text) {
   // 1. 誇獎 / 愛意 ➔ 愛心眼 (♥ ♥)
@@ -316,35 +295,53 @@ const EyePet = (function() {
       switch (activeAnim) {
         case 'listen_wave':
           targetColor = COLORS.yellow;
+          tw = BASE.w * 1.15; th = BASE.h * 1.18;
           break;
-        case 'love':
+        case 'love': {
           targetColor = COLORS.pink;
+          const pulse = Math.sin(animTimer / 140) * 6;
+          tw = BASE.w * 1.14 + pulse; th = BASE.h * 1.14 + pulse;
           break;
+        }
         case 'star':
           targetColor = COLORS.yellow;
+          tw = BASE.w * 1.16; th = BASE.h * 1.18;
           break;
         case 'sleep_line':
           targetColor = COLORS.dull;
+          tw = 78; th = 14;
+          ty += 12;
           break;
         case 'laugh':
           targetColor = COLORS.green;
+          tw = 84; th = 26;
+          ty += Math.sin(animTimer / 45) * 9;
           break;
         case 'angry':
           targetColor = COLORS.red;
+          tw = 76; th = 52;
+          rot = -0.22;
           break;
         case 'pet_settle':
           targetColor = COLORS.pink;
+          tw = 82; th = 28;
           break;
-        case 'dizzy':
+        case 'dizzy': {
           targetColor = COLORS.purple;
+          const wobble = Math.sin(animTimer / 90) * 14;
+          tw = BASE.w + wobble; th = BASE.h - wobble * 0.6;
           break;
+        }
       }
       if (progress >= 1.0) { activeAnim = null; animPriority = 0; }
     } else {
       if (isUpsideDown) {
         targetColor = COLORS.yellow;
+        tw = BASE.w * 1.15; th = BASE.h * 1.2;
       } else if (isStill) {
         targetColor = COLORS.dull;
+        tw = 78; th = 14;
+        ty += 12;
       } else {
         // 嚴格對稱標準態
         tw = BASE.w; th = BASE.h;
@@ -399,9 +396,10 @@ const EyePet = (function() {
   function drawEye(ctx, x, y, w, h, rot, topCut, bottomCut, col) {
     ctx.save();
     ctx.translate(x, y);
+    ctx.rotate(rot);
     ctx.fillStyle = col;
     ctx.beginPath();
-    ctx.roundRect(-w / 2, -h / 2, w, h, BASE.r);
+    ctx.roundRect(-w / 2, -h / 2, w, h, Math.min(BASE.r, h / 2));
     ctx.fill();
     ctx.restore();
   }
@@ -543,12 +541,15 @@ let isDown = false, downAt = 0, strokeDist = 0, strokeVertical = 0;
 let lastPos = { x: 0, y: 0 };
 let tapCount = 0, tapTimer = 0, lastTapTime = 0;
 let isPetting = false;
+let hasLovedThisStroke = false;
+let lastLaughBeepAt = 0;
 
 window.addEventListener('pointerdown', e => {
   initHardwareOnce();
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   stillTime = 0; isDown = true; downAt = performance.now();
   strokeDist = 0; strokeVertical = 0;
+  hasLovedThisStroke = false;
   lastPos = { x: e.clientX, y: e.clientY };
 });
 
@@ -560,23 +561,29 @@ window.addEventListener('pointermove', e => {
   strokeVertical += Math.abs(dy);
   lastPos = { x: e.clientX, y: e.clientY };
 
-  // 垂直抓癢 ➔ 嘰嘰笑聲 + (> <)
+  const now = performance.now();
+
+  // 垂直抓癢 ➔ 嘰嘰笑聲 + 綠色瞇眼（加冷卻防音效過載）
   if (strokeVertical > 130 && Math.abs(dy) > 4) {
     EyePet.triggerAction('laugh', 1600, 2);
-    Sound.happyBeep();
+    if (now - lastLaughBeepAt > 700) {
+      lastLaughBeepAt = now;
+      Sound.happyBeep();
+    }
     if (navigator.vibrate) navigator.vibrate(25);
     strokeVertical = 0; return;
   }
 
-  // 水平摸摸 ➔ 呼嚕聲 + 瞇眼
+  // 水平摸摸 ➔ 呼嚕聲；摸久變粉紅愛意（每次撫摸只觸發一次音效，避免連發破音）
   if (strokeDist > 55) {
     if (!isPetting) {
       Sound.purr();
       isPetting = true;
     }
-    if (performance.now() - downAt > 2200) {
+    if (!hasLovedThisStroke && now - downAt > 1800) {
+      hasLovedThisStroke = true;
       EyePet.triggerAction('love', 2400, 2);
-      Sound.happyBeep();
+      speakBabyVoice('好舒服喔，最喜歡你了！');
     }
   }
 });
@@ -588,11 +595,13 @@ const onPointerUp = () => {
 
   if (isPetting) {
     isPetting = false;
-    EyePet.triggerAction('pet_settle', 550, 1);
+    if (!hasLovedThisStroke) {
+      EyePet.triggerAction('pet_settle', 650, 1);
+    }
     return;
   }
 
-  // 單擊輕戳 ➔ 啵啵音 (Pop!)；雙擊 ➔ 啟動語音或對話框
+  // 單擊輕戳 ➔ 啵啵音 (Pop!)；雙擊 ➔ 語音聆聽或主動說句話
   if (heldTime < 300 && strokeDist < 25) {
     const now = performance.now();
     if (now - lastTapTime < 320) {
@@ -602,10 +611,10 @@ const onPointerUp = () => {
         try {
           recognition.start();
         } catch (err) {
-          openChatFallback();
+          speakIdlePhrase();
         }
       } else {
-        openChatFallback();
+        speakIdlePhrase();
       }
       return;
     }
@@ -616,6 +625,7 @@ const onPointerUp = () => {
     if (tapCount >= 4) {
       EyePet.triggerAction('angry', 2400, 2);
       Sound.buzz();
+      speakBabyVoice('哼！不要一直戳我啦！');
       tapCount = 0;
     }
   }
@@ -633,6 +643,14 @@ function loop(now) {
   }
 
   const isStill = stillTime > 6500;
+  if (hardwareInitialized && !isStill && !isDown) {
+    nextIdleTalk -= dt;
+    if (nextIdleTalk <= 0) {
+      nextIdleTalk = 12000 + Math.random() * 10000;
+      speakIdlePhrase();
+    }
+  }
+
   EyePet.update(dt, tiltX, tiltY, isUpsideDown, isStill);
   EyePet.render(ctx);
   requestAnimationFrame(loop);
