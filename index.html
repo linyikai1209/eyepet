@@ -20,17 +20,39 @@
     width: min(100dvw, 100dvh); height: min(100dvw, 100dvh);
     display: block; touch-action: none;
   }
+  #chat-box {
+    position: fixed; bottom: max(16px, env(safe-area-inset-bottom)); left: 50%;
+    transform: translateX(-50%); width: min(90vw, 360px);
+    display: none; gap: 8px; z-index: 100;
+  }
+  #chat-box.open { display: flex; }
+  #chat-input {
+    flex: 1; padding: 10px 14px; border-radius: 999px;
+    border: 1px solid #00E5FF66; background: rgba(15, 15, 20, 0.92);
+    color: #fff; font-size: 16px; outline: none;
+  }
+  #chat-send {
+    padding: 10px 16px; border-radius: 999px; border: none;
+    background: #00E5FF; color: #000; font-weight: 700; font-size: 14px;
+  }
 </style>
 </head>
 <body>
 
 <canvas id="c" width="320" height="320"></canvas>
+<form id="chat-box">
+  <input id="chat-input" type="text" placeholder="跟 EyePet 說話（可用鍵盤麥克風）…" autocomplete="off">
+  <button id="chat-send" type="submit">送出</button>
+</form>
 
 <script>
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
+const chatBox = document.getElementById('chat-box');
+const chatInput = document.getElementById('chat-input');
 let isAwake = true;
 let hardwareInitialized = false;
+let speechSupported = false;
 
 // ==========================================
 // 1. 純程式碼即時合成電子萌寵音效 (Web Audio API)
@@ -133,23 +155,25 @@ function speakBabyVoice(text, callback) {
   // 回答前先彈奏一串輕快的動森電子音節！
   Sound.happyBeep();
 
-  setTimeout(() => {
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = 'zh-TW';
-    utter.pitch = 1.75; // 升調成超級可愛的幼兒/機器人奶音
-    utter.rate = 1.15;  // 語速輕快活潑
-    utter.onstart = () => { isSpeaking = true; };
-    utter.onend = () => { isSpeaking = false; if (callback) callback(); };
-    utter.onerror = () => { isSpeaking = false; };
-    window.speechSynthesis.speak(utter);
-  }, 180);
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'zh-TW';
+  utter.pitch = 1.75; // 升調成超級可愛的幼兒/機器人奶音
+  utter.rate = 1.15;  // 語速輕快活潑
+  utter.onstart = () => { isSpeaking = true; };
+  utter.onend = () => { isSpeaking = false; if (callback) callback(); };
+  utter.onerror = () => { isSpeaking = false; };
+  window.speechSynthesis.speak(utter);
 }
 
 // 語音辨識與語意理解大腦
 let recognition = null;
 function setupSpeechRecognition() {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRec) return;
+  if (!SpeechRec) {
+    speechSupported = false;
+    return;
+  }
+  speechSupported = true;
   recognition = new SpeechRec();
   recognition.lang = 'zh-TW';
   recognition.interimResults = false;
@@ -167,8 +191,31 @@ function setupSpeechRecognition() {
   };
 
   recognition.onend = () => { isListening = false; };
-  recognition.onerror = () => { isListening = false; };
+  recognition.onerror = () => {
+    isListening = false;
+    // iOS 獨立桌面模式 (WebClip) 會阻擋網頁直接取用 SpeechRecognition，自動改開對話框
+    openChatFallback();
+  };
 }
+
+function openChatFallback() {
+  chatBox.classList.add('open');
+  chatInput.focus();
+}
+
+chatBox.addEventListener('submit', e => {
+  e.preventDefault();
+  const text = chatInput.value.trim();
+  chatInput.value = '';
+  chatBox.classList.remove('open');
+  if (text) {
+    initHardwareOnce();
+    handleDialogue(text);
+  }
+});
+
+chatBox.addEventListener('pointerdown', e => e.stopPropagation());
+chatBox.addEventListener('pointerup', e => e.stopPropagation());
 
 function handleDialogue(text) {
   // 1. 誇獎 / 愛意 ➔ 愛心眼 (♥ ♥)
@@ -511,6 +558,15 @@ async function initHardwareOnce() {
   initAudio();
   setupSpeechRecognition();
 
+  // 在首次使用者互動中解鎖 iOS 語音合成 (TTS)
+  if ('speechSynthesis' in window) {
+    try {
+      const unlockUtter = new SpeechSynthesisUtterance('');
+      unlockUtter.volume = 0;
+      window.speechSynthesis.speak(unlockUtter);
+    } catch (err) {}
+  }
+
   if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
     try {
       const resp = await DeviceOrientationEvent.requestPermission();
@@ -556,15 +612,6 @@ window.addEventListener('pointerdown', e => {
   stillTime = 0; isDown = true; downAt = performance.now();
   strokeDist = 0; strokeVertical = 0;
   lastPos = { x: e.clientX, y: e.clientY };
-
-  // 核心操作：快速「雙擊」螢幕 ➔ 啟動語音聆聽（開始對話！）
-  const now = performance.now();
-  if (now - lastTapTime < 300) {
-    if (recognition && !isSpeaking && !isListening) {
-      try { recognition.start(); } catch (err) {}
-    }
-  }
-  lastTapTime = now;
 });
 
 window.addEventListener('pointermove', e => {
@@ -607,8 +654,25 @@ const onPointerUp = () => {
     return;
   }
 
-  // 單擊輕戳 ➔ 啵啵音 (Pop!)
+  // 單擊輕戳 ➔ 啵啵音 (Pop!)；雙擊 ➔ 啟動語音或對話框
   if (heldTime < 300 && strokeDist < 25) {
+    const now = performance.now();
+    if (now - lastTapTime < 320) {
+      lastTapTime = 0;
+      tapCount = 0;
+      if (speechSupported && recognition && !isSpeaking && !isListening) {
+        try {
+          recognition.start();
+        } catch (err) {
+          openChatFallback();
+        }
+      } else {
+        openChatFallback();
+      }
+      return;
+    }
+    lastTapTime = now;
+
     tapCount++; tapTimer = 1200;
     Sound.pop();
     if (tapCount >= 4) {
