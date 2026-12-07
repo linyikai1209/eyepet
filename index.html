@@ -31,7 +31,6 @@ let viewW = window.innerWidth;
 let viewH = window.innerHeight;
 let isAwake = true;
 let hardwareInitialized = false;
-let speechSupported = false;
 
 function resizeCanvas() {
   viewW = window.innerWidth;
@@ -157,12 +156,9 @@ const Sound = {
 };
 
 // ==========================================
-// 2. 語音辨識與溫柔說話引擎 (Speech AI)
+// 2. 溫柔說話引擎 (Speech AI)
 // ==========================================
 let isSpeaking = false;
-let isListening = false;
-let micDenied = false;
-let vadActive = false;
 
 function pickGentleVoice() {
   const voices = window.speechSynthesis.getVoices() || [];
@@ -179,10 +175,6 @@ function speakBabyVoice(text, callback) {
   if (!('speechSynthesis' in window)) return;
   if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
     window.speechSynthesis.cancel();
-  }
-  if (recognition && isListening) {
-    try { recognition.abort(); } catch (err) {}
-    isListening = false;
   }
 
   Sound.happyBeep();
@@ -205,63 +197,6 @@ function speakBabyVoice(text, callback) {
   window.speechSynthesis.speak(utter);
 }
 
-// 語音辨識（雙擊觸發單次聆聽，避免長期佔用 iOS 麥克風導致喇叭無聲）
-let recognition = null;
-let pendingSpeech = '';
-let listenTriggered = false;
-function setupSpeechRecognition() {
-  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRec) {
-    speechSupported = false;
-    return;
-  }
-  speechSupported = true;
-  recognition = new SpeechRec();
-  recognition.lang = 'zh-TW';
-  recognition.continuous = false;
-  recognition.interimResults = false;
-  recognition.maxAlternatives = 1;
-
-  recognition.onstart = () => {
-    isListening = true;
-    listenTriggered = true;
-    pendingSpeech = '';
-    Sound.listen();
-    EyePet.triggerAction('listen_wave', 4000, 2);
-  };
-
-  recognition.onresult = e => {
-    const lastIdx = e.results.length - 1;
-    pendingSpeech = e.results[lastIdx][0].transcript.trim();
-    try { recognition.stop(); } catch (err) {}
-  };
-
-  recognition.onend = () => {
-    isListening = false;
-    if (listenTriggered) {
-      listenTriggered = false;
-      const said = pendingSpeech;
-      pendingSpeech = '';
-      // 等 iOS 釋放麥克風通道後再播放回覆，避免喇叭被吃音
-      setTimeout(() => {
-        if (said) {
-          handleDialogue(said);
-        } else if (!micDenied) {
-          EyePet.triggerAction('star', 1800, 2);
-          speakBabyVoice('我在聽喔，怎麼了呀？');
-        }
-      }, 280);
-    }
-  };
-  recognition.onerror = e => {
-    isListening = false;
-    if (e && (e.error === 'not-allowed' || e.error === 'service-not-allowed')) {
-      micDenied = true;
-      speechSupported = false;
-    }
-  };
-}
-
 const IDLE_PHRASES = [
   '陪我玩嘛！',
   '摸摸我好不好？',
@@ -274,7 +209,7 @@ let nextIdleTalk = 9000;
 let lastTalkAt = 0;
 
 function speakIdlePhrase() {
-  if (!hardwareInitialized || isSpeaking || isListening || EyePet.isBusy()) return;
+  if (!hardwareInitialized || isSpeaking || EyePet.isBusy()) return;
   const now = performance.now();
   if (now - lastTalkAt < 8000) return;
   lastTalkAt = now;
@@ -608,12 +543,11 @@ function requestMotionPermissions() {
   }
 }
 
-// 首次觸控時自動初始化音效與麥克風
+// 首次觸控時自動初始化音效
 function initHardwareOnce() {
   if (!hardwareInitialized) {
     hardwareInitialized = true;
     initAudio();
-    setupSpeechRecognition();
 
     // 在首次使用者互動中解鎖 iOS 語音合成 (TTS)
     if ('speechSynthesis' in window) {
@@ -713,21 +647,13 @@ const onPointerUp = () => {
     return;
   }
 
-  // 單擊輕戳 ➔ 啵啵音 (Pop!)；雙擊 ➔ 語音聆聽或主動說句話
+  // 單擊輕戳 ➔ 啵啵音 (Pop!)；雙擊 ➔ 主動說句溫柔的話
   if (heldTime < 300 && strokeDist < 25) {
     const now = performance.now();
     if (now - lastTapTime < 320) {
       lastTapTime = 0;
       tapCount = 0;
-      if (speechSupported && recognition && !isSpeaking && !isListening) {
-        try {
-          recognition.start();
-        } catch (err) {
-          speakIdlePhrase();
-        }
-      } else {
-        speakIdlePhrase();
-      }
+      speakIdlePhrase();
       return;
     }
     lastTapTime = now;
