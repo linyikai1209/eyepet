@@ -54,33 +54,42 @@ let audioCtx = null;
 function initAudio() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   if (audioCtx.state === 'suspended') audioCtx.resume();
+  try {
+    const buf = audioCtx.createBuffer(1, 1, 22050);
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    src.connect(audioCtx.destination);
+    src.start(0);
+  } catch (err) {}
 }
 
 const Sound = {
   // 輕戳柔和氣泡音 (Soft Pop)
   pop() {
     if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
     const t = audioCtx.currentTime;
     const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(380, t);
-    osc.frequency.exponentialRampToValueAtTime(620, t + 0.09);
+    osc.frequency.exponentialRampToValueAtTime(640, t + 0.09);
     g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.08, t + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    g.gain.linearRampToValueAtTime(0.26, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
     osc.connect(g); g.connect(audioCtx.destination);
-    osc.start(t); osc.stop(t + 0.11);
+    osc.start(t); osc.stop(t + 0.12);
   },
   // 撫摸舒緩溫柔呼嚕 (Soft Purr)
   purr() {
     if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
     const t = audioCtx.currentTime;
     const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(220, t);
-    osc.frequency.linearRampToValueAtTime(300, t + 0.22);
+    osc.frequency.linearRampToValueAtTime(310, t + 0.22);
     g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.06, t + 0.05);
+    g.gain.linearRampToValueAtTime(0.22, t + 0.05);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
     osc.connect(g); g.connect(audioCtx.destination);
     osc.start(t); osc.stop(t + 0.25);
@@ -88,13 +97,14 @@ const Sound = {
   // 好奇聆聽輕柔提示音 (Soft Listen)
   listen() {
     if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
     const t = audioCtx.currentTime;
     const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(360, t);
-    osc.frequency.exponentialRampToValueAtTime(520, t + 0.14);
+    osc.frequency.exponentialRampToValueAtTime(540, t + 0.14);
     g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.06, t + 0.02);
+    g.gain.linearRampToValueAtTime(0.2, t + 0.02);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
     osc.connect(g); g.connect(audioCtx.destination);
     osc.start(t); osc.stop(t + 0.16);
@@ -102,6 +112,7 @@ const Sound = {
   // 柔和風鈴短音 (Soft Chime)
   happyBeep() {
     if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
     const notes = [392, 493.88, 587.33];
     notes.forEach((f, i) => {
       const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -109,22 +120,23 @@ const Sound = {
       osc.frequency.value = f;
       const t = audioCtx.currentTime + i * 0.075;
       g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(0.05, t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      g.gain.linearRampToValueAtTime(0.2, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
       osc.connect(g); g.connect(audioCtx.destination);
-      osc.start(t); osc.stop(t + 0.15);
+      osc.start(t); osc.stop(t + 0.16);
     });
   },
   // 輕微撒嬌低哼 (Soft Grumble)
   buzz() {
     if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
     const t = audioCtx.currentTime;
     const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(160, t);
     osc.frequency.linearRampToValueAtTime(115, t + 0.22);
     g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.07, t + 0.03);
+    g.gain.linearRampToValueAtTime(0.22, t + 0.03);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
     osc.connect(g); g.connect(audioCtx.destination);
     osc.start(t); osc.stop(t + 0.25);
@@ -132,13 +144,14 @@ const Sound = {
   // 柔和暈眩波 (Soft Wobble)
   wobble() {
     if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
     const t = audioCtx.currentTime;
     const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(420, t);
     osc.frequency.linearRampToValueAtTime(240, t + 0.32);
     g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.07, t + 0.04);
+    g.gain.linearRampToValueAtTime(0.22, t + 0.04);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
     osc.connect(g); g.connect(audioCtx.destination);
     osc.start(t); osc.stop(t + 0.35);
@@ -166,7 +179,9 @@ function pickGentleVoice() {
 // 柔和溫柔的語音發聲
 function speakBabyVoice(text, callback) {
   if (!('speechSynthesis' in window)) return;
-  window.speechSynthesis.cancel();
+  if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+    window.speechSynthesis.cancel();
+  }
   if (recognition && isListening) {
     try { recognition.abort(); } catch (err) {}
     isListening = false;
@@ -180,7 +195,7 @@ function speakBabyVoice(text, callback) {
   utter.lang = 'zh-TW';
   utter.pitch = 1.05;  // 自然溫柔的音高，不尖銳刺耳
   utter.rate = 0.92;   // 放慢語速更顯柔和
-  utter.volume = 0.85; // 柔和音量
+  utter.volume = 0.9;
   utter.onstart = () => { isSpeaking = true; };
   utter.onend = () => {
     isSpeaking = false;
@@ -212,6 +227,7 @@ function setupSpeechRecognition() {
   speechSupported = true;
   recognition = new SpeechRec();
   recognition.lang = 'zh-TW';
+  recognition.continuous = true;
   recognition.interimResults = false;
   recognition.maxAlternatives = 1;
 
@@ -220,7 +236,8 @@ function setupSpeechRecognition() {
   };
 
   recognition.onresult = e => {
-    const speech = e.results[0][0].transcript.trim();
+    const lastIdx = e.results.length - 1;
+    const speech = e.results[lastIdx][0].transcript.trim();
     if (speech) handleDialogue(speech);
   };
 
@@ -607,12 +624,16 @@ function initHardwareOnce() {
 
 window.addEventListener('touchend', () => {
   initHardwareOnce();
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   requestMotionPermissions();
+  safeStartListening();
 }, { passive: true });
 
 window.addEventListener('click', () => {
   initHardwareOnce();
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   requestMotionPermissions();
+  safeStartListening();
 });
 
 // 非 iOS 裝置可直接先綁定六軸感應
