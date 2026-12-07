@@ -207,6 +207,8 @@ function speakBabyVoice(text, callback) {
 
 // 語音辨識（雙擊觸發單次聆聽，避免長期佔用 iOS 麥克風導致喇叭無聲）
 let recognition = null;
+let pendingSpeech = '';
+let listenTriggered = false;
 function setupSpeechRecognition() {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRec) {
@@ -222,22 +224,34 @@ function setupSpeechRecognition() {
 
   recognition.onstart = () => {
     isListening = true;
+    listenTriggered = true;
+    pendingSpeech = '';
     Sound.listen();
     EyePet.triggerAction('listen_wave', 4000, 2);
   };
 
   recognition.onresult = e => {
     const lastIdx = e.results.length - 1;
-    const speech = e.results[lastIdx][0].transcript.trim();
-    isListening = false;
+    pendingSpeech = e.results[lastIdx][0].transcript.trim();
     try { recognition.stop(); } catch (err) {}
-    if (speech) {
-      setTimeout(() => handleDialogue(speech), 120);
-    }
   };
 
   recognition.onend = () => {
     isListening = false;
+    if (listenTriggered) {
+      listenTriggered = false;
+      const said = pendingSpeech;
+      pendingSpeech = '';
+      // 等 iOS 釋放麥克風通道後再播放回覆，避免喇叭被吃音
+      setTimeout(() => {
+        if (said) {
+          handleDialogue(said);
+        } else if (!micDenied) {
+          EyePet.triggerAction('star', 1800, 2);
+          speakBabyVoice('我在聽喔，怎麼了呀？');
+        }
+      }, 280);
+    }
   };
   recognition.onerror = e => {
     isListening = false;
@@ -604,7 +618,7 @@ function initHardwareOnce() {
     // 在首次使用者互動中解鎖 iOS 語音合成 (TTS)
     if ('speechSynthesis' in window) {
       try {
-        const unlockUtter = new SpeechSynthesisUtterance('');
+        const unlockUtter = new SpeechSynthesisUtterance(' ');
         unlockUtter.volume = 0;
         window.speechSynthesis.speak(unlockUtter);
       } catch (err) {}
@@ -766,11 +780,11 @@ function loop(now) {
     if (tapTimer <= 0) tapCount = 0;
   }
 
-  const isStill = stillTime > 6500;
+  const isStill = stillTime > 18000;
   if (hardwareInitialized && !isStill && !isDown) {
     nextIdleTalk -= dt;
     if (nextIdleTalk <= 0) {
-      nextIdleTalk = 12000 + Math.random() * 10000;
+      nextIdleTalk = 9000 + Math.random() * 8000;
       speakIdlePhrase();
     }
   }
