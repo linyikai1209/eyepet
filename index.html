@@ -203,62 +203,10 @@ function safeStartListening() {
   } catch (err) {}
 }
 
-async function setupVoiceActivityFallback() {
-  if (vadActive || micDenied || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    if (!audioCtx) initAudio();
-    vadActive = true;
-    const src = audioCtx.createMediaStreamSource(stream);
-    const analyser = audioCtx.createAnalyser();
-    analyser.fftSize = 512;
-    src.connect(analyser);
-    const buf = new Uint8Array(analyser.frequencyBinCount);
-
-    let voiceFrames = 0;
-    let heardSpeech = false;
-    let lastVoiceAt = 0;
-    let lastReplyAt = 0;
-
-    setInterval(() => {
-      if (isSpeaking) { voiceFrames = 0; heardSpeech = false; return; }
-      analyser.getByteTimeDomainData(buf);
-      let sum = 0;
-      for (let i = 0; i < buf.length; i++) {
-        const v = (buf[i] - 128) / 128;
-        sum += v * v;
-      }
-      const rms = Math.sqrt(sum / buf.length);
-      const now = performance.now();
-
-      if (rms > 0.045) {
-        voiceFrames++;
-        lastVoiceAt = now;
-        if (voiceFrames >= 3 && !heardSpeech) {
-          heardSpeech = true;
-          EyePet.triggerAction('listen_wave', 2200, 2);
-        }
-      } else {
-        voiceFrames = 0;
-        if (heardSpeech && now - lastVoiceAt > 750 && now - lastReplyAt > 2500) {
-          heardSpeech = false;
-          lastReplyAt = now;
-          const replies = ['我在聽你說話喔！', '嗯嗯，我在這裡陪你～', '真的嗎？好喜歡聽你講話！', '嘿嘿，你今天過得好嗎？'];
-          EyePet.triggerAction('star', 2000, 2);
-          speakBabyVoice(replies[Math.floor(Math.random() * replies.length)]);
-        }
-      }
-    }, 100);
-  } catch (err) {
-    micDenied = true;
-  }
-}
-
 function setupSpeechRecognition() {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRec) {
     speechSupported = false;
-    setupVoiceActivityFallback();
     return;
   }
   speechSupported = true;
@@ -279,14 +227,14 @@ function setupSpeechRecognition() {
   recognition.onend = () => {
     isListening = false;
     if (!isSpeaking && !micDenied) {
-      setTimeout(safeStartListening, 350);
+      setTimeout(safeStartListening, 450);
     }
   };
   recognition.onerror = e => {
     isListening = false;
     if (e && (e.error === 'not-allowed' || e.error === 'service-not-allowed')) {
+      micDenied = true;
       speechSupported = false;
-      setupVoiceActivityFallback();
     }
   };
 
@@ -685,27 +633,27 @@ let isPetting = false;
 let hasLovedThisStroke = false;
 let lastLaughBeepAt = 0;
 
-window.addEventListener('pointerdown', e => {
+function handleTouchStart(x, y) {
   initHardwareOnce();
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   stillTime = 0; isDown = true; downAt = performance.now();
   strokeDist = 0; strokeVertical = 0;
   hasLovedThisStroke = false;
-  lastPos = { x: e.clientX, y: e.clientY };
-});
+  lastPos = { x, y };
+}
 
-window.addEventListener('pointermove', e => {
+function handleTouchMove(x, y) {
   if (!isDown) return;
   stillTime = 0;
-  const dx = e.clientX - lastPos.x, dy = e.clientY - lastPos.y;
+  const dx = x - lastPos.x, dy = y - lastPos.y;
   strokeDist += Math.hypot(dx, dy);
   strokeVertical += Math.abs(dy);
-  lastPos = { x: e.clientX, y: e.clientY };
+  lastPos = { x, y };
 
   const now = performance.now();
 
   // 垂直抓癢 ➔ 嘰嘰笑聲 + 綠色瞇眼（加冷卻防音效過載）
-  if (strokeVertical > 130 && Math.abs(dy) > 4) {
+  if (strokeVertical > 110 && Math.abs(dy) > 3) {
     EyePet.triggerAction('laugh', 1600, 2);
     if (now - lastLaughBeepAt > 700) {
       lastLaughBeepAt = now;
@@ -716,18 +664,18 @@ window.addEventListener('pointermove', e => {
   }
 
   // 水平摸摸 ➔ 呼嚕聲；摸久變粉紅愛意（每次撫摸只觸發一次音效，避免連發破音）
-  if (strokeDist > 55) {
+  if (strokeDist > 45) {
     if (!isPetting) {
       Sound.purr();
       isPetting = true;
     }
-    if (!hasLovedThisStroke && now - downAt > 1800) {
+    if (!hasLovedThisStroke && now - downAt > 1600) {
       hasLovedThisStroke = true;
       EyePet.triggerAction('love', 2400, 2);
       speakBabyVoice('好舒服喔，最喜歡你了！');
     }
   }
-});
+}
 
 const onPointerUp = () => {
   if (!isDown) return;
@@ -771,8 +719,34 @@ const onPointerUp = () => {
     }
   }
 };
-window.addEventListener('pointerup', onPointerUp);
-window.addEventListener('pointercancel', onPointerUp);
+
+// iOS 優先使用原生 touch 事件（最穩定），桌面補上 mouse 事件
+let hasTouch = false;
+window.addEventListener('touchstart', e => {
+  hasTouch = true;
+  if (e.touches.length > 0) handleTouchStart(e.touches[0].clientX, e.touches[0].clientY);
+}, { passive: true });
+window.addEventListener('touchmove', e => {
+  if (e.touches.length > 0) {
+    e.preventDefault();
+    handleTouchMove(e.touches[0].clientX, e.touches[0].clientY);
+  }
+}, { passive: false });
+window.addEventListener('touchend', onPointerUp, { passive: true });
+window.addEventListener('touchcancel', onPointerUp, { passive: true });
+
+window.addEventListener('mousedown', e => {
+  if (hasTouch) return;
+  handleTouchStart(e.clientX, e.clientY);
+});
+window.addEventListener('mousemove', e => {
+  if (hasTouch) return;
+  handleTouchMove(e.clientX, e.clientY);
+});
+window.addEventListener('mouseup', () => {
+  if (hasTouch) return;
+  onPointerUp();
+});
 
 let lastTime = performance.now();
 function loop(now) {
