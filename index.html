@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="EyePet">
+<title>EyePet</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body, html {
+    margin: 0; padding: 0; width: 100vw; height: 100vh;
+    background: #000000; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  canvas {
+    width: 100vw; height: 100vw; max-width: 100vh; max-height: 100vh;
+    display: block; touch-action: none;
+  }
+  /* 首次進入的純視覺喚醒微光點 */
+  #wake-dot {
+    position: absolute; width: 22px; height: 22px; border-radius: 50%;
+    background: #00E5FF; box-shadow: 0 0 30px #00E5FF;
+    animation: pulse 1.5s infinite ease-in-out; cursor: pointer; z-index: 99;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(0.85); opacity: 0.35; }
+    50% { transform: scale(1.4); opacity: 1; }
+  }
+</style>
+</head>
+<body>
+
+<div id="wake-dot"></div>
+<canvas id="c" width="320" height="320"></canvas>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const wakeDot = document.getElementById('wake-dot');
+let isAwake = false;
+
+// ==========================================
+// 1. 純程式碼即時合成電子萌寵音效 (Web Audio API)
+// ==========================================
+let audioCtx = null;
+function initAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+const Sound = {
+  // 輕戳啵啵音 (Pop)
+  pop() {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1400, audioCtx.currentTime + 0.08);
+    g.gain.setValueAtTime(0.25, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.09);
+  },
+  // 撫摸舒緩電子呼嚕 (Purr)
+  purr() {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(320, audioCtx.currentTime);
+    osc.frequency.linearRampToValueAtTime(540, audioCtx.currentTime + 0.15);
+    g.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.16);
+  },
+  // 好奇聽你講話啾嚕聲 (Chirp Question)
+  listen() {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(450, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(950, audioCtx.currentTime + 0.12);
+    g.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    g.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.12);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.13);
+  },
+  // 歡快電子 R2-D2 合成短琶音 (Happy Beeps)
+  happyBeep() {
+    if (!audioCtx) return;
+    const notes = [523, 659, 784, 1046];
+    notes.forEach((f, i) => {
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      const t = audioCtx.currentTime + i * 0.055;
+      g.gain.setValueAtTime(0.15, t);
+      g.gain.exponentialRampToValueAtTime(0.01, t + 0.05);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + 0.055);
+    });
+  },
+  // 氣噗噗電鋸低音 (Angry Buzz)
+  buzz() {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(140, audioCtx.currentTime);
+    osc.frequency.linearRampToValueAtTime(75, audioCtx.currentTime + 0.22);
+    g.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.22);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.23);
+  },
+  // 暈眩彈簧波 (Dizzy Wobble)
+  wobble() {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(700, audioCtx.currentTime);
+    osc.frequency.linearRampToValueAtTime(250, audioCtx.currentTime + 0.35);
+    g.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.35);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.36);
+  }
+};
+
+// ==========================================
+// 2. 語音辨識與可愛奶音說話引擎 (Speech AI)
+// ==========================================
+let isSpeaking = false;
+let isListening = false;
+
+// 萌系娃娃音發聲
+function speakBabyVoice(text, callback) {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+
+  // 回答前先彈奏一串輕快的動森電子音節！
+  Sound.happyBeep();
+
+  setTimeout(() => {
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'zh-TW';
+    utter.pitch = 1.75; // 升調成超級可愛的幼兒/機器人奶音
+    utter.rate = 1.15;  // 語速輕快活潑
+    utter.onstart = () => { isSpeaking = true; };
+    utter.onend = () => { isSpeaking = false; if (callback) callback(); };
+    utter.onerror = () => { isSpeaking = false; };
+    window.speechSynthesis.speak(utter);
+  }, 180);
+}
+
+// 語音辨識與語意理解大腦
+let recognition = null;
+function setupSpeechRecognition() {
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) return;
+  recognition = new SpeechRec();
+  recognition.lang = 'zh-TW';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onstart = () => {
+    isListening = true;
+    Sound.listen();
+    EyePet.triggerAction('listen_wave', 4000, 2);
+  };
+
+  recognition.onresult = e => {
+    const speech = e.results[0][0].transcript.trim();
+    handleDialogue(speech);
+  };
+
+  recognition.onend = () => { isListening = false; };
+  recognition.onerror = () => { isListening = false; };
+}
+
+function handleDialogue(text) {
+  // 1. 誇獎 / 愛意 ➔ 愛心眼 (♥ ♥)
+  if (/可愛|喜歡|漂亮|愛你|寶貝|好乖/.test(text)) {
+    EyePet.triggerAction('love', 2800, 3);
+    speakBabyVoice('最喜歡你了！啾咪！');
+  }
+  // 2. 睡覺 / 晚安 ➔ 睡眠平線 (– –)
+  else if (/睡|累|晚安|休息|好困/.test(text)) {
+    EyePet.triggerAction('sleep_line', 3200, 3);
+    speakBabyVoice('晚安喔...我也想睡覺了...');
+  }
+  // 3. 挑釁 / 責備 ➔ 暴怒倒八字 (ò_ó)
+  else if (/笨|壞|討厭|打你|走開|笨蛋/.test(text)) {
+    EyePet.triggerAction('angry', 2600, 3);
+    Sound.buzz();
+    speakBabyVoice('哼！你才笨蛋！不理你了！');
+  }
+  // 4. 問候 / 互動 ➔ 星星眼 (★ ★)
+  else if (/哈囉|你好|嗨|早安|在幹嘛|你是誰/.test(text)) {
+    EyePet.triggerAction('star', 2200, 3);
+    speakBabyVoice('嗨！我在這裡陪你喔！');
+  }
+  // 5. 其他日常問答 ➔ 眨眼微笑
+  else {
+    EyePet.triggerAction('star', 2000, 2);
+    const replies = ['我在聽你說話喔！', '嘻嘻，真的嗎？', '好想一直跟你玩！'];
+    speakBabyVoice(replies[Math.floor(Math.random() * replies.length)]);
+  }
+}
+
+// ==========================================
+// 3. 雙眼物理動態引擎 (嚴格對稱 + 語音震動共鳴)
+// ==========================================
+const EyePet = (function() {
+  const BASE = { w: 72, h: 96, r: 24, space: 40 };
+  const COLORS = {
+    cyan:  [0, 229, 255],
+    pink:  [255, 64, 129],
+    yellow:[255, 214, 10],
+    red:   [255, 59, 48],
+    dull:  [65, 135, 155]
+  };
+
+  let curr = {
+    x: 0, y: 0,
+    w: BASE.w, h: BASE.h,
+    rot: 0, topCut: 0, bottomCut: 0,
+    shape: 'normal', shapeAlpha: 0,
+    rgb: [...COLORS.cyan]
+  };
+
+  let activeAnim = null;
+  let animTimer = 0, animDuration = 0, animPriority = 0;
+  let nextBlink = 2400, blinkProgress = -1;
+
+  function triggerAction(name, duration, priority = 1) {
+    if (activeAnim && animPriority > priority) return false;
+    activeAnim = name; animDuration = duration; animTimer = 0; animPriority = priority;
+    return true;
+  }
+
+  function update(dt, txInput, tyInput, isUpsideDown, isStill) {
+    let tx = txInput * 3.2;
+    let ty = tyInput * 2.4;
+    let tw = BASE.w, th = BASE.h;
+    let rot = 0, topCut = 0, bottomCut = 0;
+    let shape = 'normal', shapeAlpha = 0;
+    let targetColor = COLORS.cyan;
+
+    // 說話時眼睛隨著音節跳動（聲畫同步共鳴！）
+    if (isSpeaking) {
+      const talkPulse = Math.sin(performance.now() / 65) * 8;
+      th += talkPulse;
+      tw -= talkPulse * 0.4;
+    }
+
+    if (activeAnim) {
+      animTimer += dt;
+      const progress = Math.min(1.0, animTimer / animDuration);
+
+      switch (activeAnim) {
+        // 聆聽中：眼睛化為認真聆聽的波形小耳朵
+        case 'listen_wave': {
+          targetColor = COLORS.yellow;
+          const wave = Math.sin(animTimer / 90) * 6;
+          tw = BASE.w + wave; th = BASE.h - wave;
+          ty -= 10;
+          break;
+        }
+        case 'love': {
+          targetColor = COLORS.pink; shape = 'heart'; shapeAlpha = 1.0;
+          const pulse = Math.sin(animTimer / 110) * 8;
+          tw = th = (BASE.h * 0.95) + pulse;
+          break;
+        }
+        case 'star': {
+          targetColor = COLORS.yellow; shape = 'star'; shapeAlpha = 1.0;
+          tw = th = BASE.h * 1.1;
+          break;
+        }
+        case 'sleep_line': {
+          targetColor = COLORS.dull; shape = 'sleep_line'; shapeAlpha = 1.0;
+          ty += 16 + Math.sin(animTimer / 450) * 3;
+          break;
+        }
+        case 'laugh': {
+          topCut = 0.45; bottomCut = 0.45; rot = 0.22;
+          ty += Math.sin(animTimer / 35) * 12;
+          break;
+        }
+        case 'angry': {
+          targetColor = COLORS.red;
+          if (progress < 0.65) {
+            rot = -0.36; topCut = 0.48;
+            tx += (Math.random() - 0.5) * 5; ty += (Math.random() - 0.5) * 4;
+          } else {
+            const cool = (1 - progress) / 0.35;
+            rot = -0.36 * cool; topCut = 0.48 * cool;
+          }
+          break;
+        }
+        case 'pet_settle': {
+          const p = progress;
+          th = 44 + (BASE.h - 44) * p;
+          bottomCut = 0.75 * (1 - p);
+          ty -= 8 * (1 - p);
+          break;
+        }
+        case 'dizzy': {
+          shape = 'dizzy_spiral'; shapeAlpha = 1.0;
+          if (progress < 0.75) {
+            tx += Math.sin(animTimer / 35) * 45;
+            ty += Math.cos(animTimer / 35) * 35;
+          }
+          break;
+        }
+      }
+      if (progress >= 1.0) { activeAnim = null; animPriority = 0; }
+    } else {
+      if (isUpsideDown) {
+        targetColor = COLORS.yellow;
+        ty = -75 + (Math.sin(performance.now() / 30) * 4);
+        th = BASE.h * 1.15;
+      } else if (isStill) {
+        targetColor = COLORS.dull;
+        shape = 'sleep_line'; shapeAlpha = 1.0;
+        ty += 16 + Math.sin(performance.now() / 900) * 3;
+      } else {
+        // 嚴格對稱標準態
+        tw = BASE.w; th = BASE.h;
+        ty += Math.sin(performance.now() / 450) * 3;
+      }
+
+      // 同步眨眼
+      nextBlink -= dt;
+      if (nextBlink <= 0 && blinkProgress < 0) blinkProgress = 0;
+      if (blinkProgress >= 0) {
+        blinkProgress += dt / 180;
+        if (blinkProgress <= 0.5) th = BASE.h * (1 - (blinkProgress / 0.5) * 0.94);
+        else if (blinkProgress <= 1.0) th = 6 + (BASE.h - 6) * ((blinkProgress - 0.5) / 0.5);
+        else { blinkProgress = -1; nextBlink = 2400 + Math.random() * 3200; }
+      }
+    }
+
+    const ease = 0.22;
+    curr.x += (tx - curr.x) * ease;
+    curr.y += (ty - curr.y) * ease;
+    curr.w += (tw - curr.w) * ease;
+    curr.h += (th - curr.h) * ease;
+    curr.rot += (rot - curr.rot) * ease;
+    curr.topCut += (topCut - curr.topCut) * ease;
+    curr.bottomCut += (bottomCut - curr.bottomCut) * ease;
+    curr.shapeAlpha += (shapeAlpha - curr.shapeAlpha) * 0.18;
+    curr.shape = shape;
+
+    for (let i = 0; i < 3; i++) curr.rgb[i] += (targetColor[i] - curr.rgb[i]) * 0.12;
+  }
+
+  function render(ctx) {
+    ctx.clearRect(0, 0, 320, 320);
+    const colorStr = `rgb(${curr.rgb.map(Math.round).join(',')})`;
+    ctx.shadowColor = colorStr; ctx.shadowBlur = 22;
+
+    const midX = 160 + curr.x;
+    const midY = 160 + curr.y;
+
+    const eyeL_X = midX - (BASE.space / 2) - (curr.w / 2);
+    const eyeR_X = midX + (BASE.space / 2) + (curr.w / 2);
+
+    drawEye(ctx, eyeL_X, midY, curr.w, curr.h, curr.rot, curr.topCut, curr.bottomCut, colorStr, curr.shape, curr.shapeAlpha);
+    drawEye(ctx, eyeR_X, midY, curr.w, curr.h, -curr.rot, curr.topCut, curr.bottomCut, colorStr, curr.shape, curr.shapeAlpha);
+    ctx.shadowBlur = 0;
+  }
+
+  function drawEye(ctx, x, y, w, h, rot, topCut, bottomCut, col, shape, alpha) {
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(rot);
+    ctx.fillStyle = col;
+
+    if (alpha > 0.05) {
+      if (shape === 'heart') { drawHeart(ctx, 0, 0, w * 0.52); ctx.restore(); return; }
+      if (shape === 'star') { drawStar(ctx, 0, 0, w * 0.55); ctx.restore(); return; }
+      if (shape === 'sleep_line') { ctx.beginPath(); ctx.roundRect(-w / 2, -5, w, 10, 5); ctx.fill(); ctx.restore(); return; }
+      if (shape === 'dizzy_spiral') { drawSpiral(ctx, 0, 0, performance.now()); ctx.restore(); return; }
+    }
+
+    ctx.beginPath();
+    ctx.rect(-w / 2, -h / 2, w, h);
+    if (topCut > 0 || bottomCut > 0) {
+      ctx.clip(); ctx.beginPath();
+      const cutT = h * topCut, cutB = h * bottomCut;
+      ctx.roundRect(-w / 2, -h / 2 + cutT, w, h - cutT - cutB, BASE.r);
+    } else {
+      ctx.roundRect(-w / 2, -h / 2, w, h, BASE.r);
+    }
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawHeart(ctx, x, y, size) {
+    ctx.beginPath();
+    const h = size * 0.3;
+    ctx.moveTo(x, y + h);
+    ctx.bezierCurveTo(x, y, x - size / 2, y, x - size / 2, y + h);
+    ctx.bezierCurveTo(x - size / 2, y + (size + h) / 2, x, y + (size + h) / 1.4, x, y + size);
+    ctx.bezierCurveTo(x, y + (size + h) / 1.4, x + size / 2, y + (size + h) / 2, x + size / 2, y + h);
+    ctx.bezierCurveTo(x + size / 2, y, x, y, x, y + h);
+    ctx.fill();
+  }
+
+  function drawStar(ctx, x, y, r) {
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+      const a2 = a + Math.PI / 4;
+      ctx.lineTo(x + Math.cos(a2) * (r * 0.32), y + Math.sin(a2) * (r * 0.32));
+    }
+    ctx.closePath(); ctx.fill();
+  }
+
+  function drawSpiral(ctx, x, y, ms) {
+    ctx.save(); ctx.rotate(ms * 0.015);
+    ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let a = 0; a < 11; a += 0.25) {
+      let r = a * 2.8; ctx.lineTo(x + r * Math.cos(a), y + r * Math.sin(a));
+    }
+    ctx.stroke(); ctx.restore();
+  }
+
+  return { update, render, triggerAction, isBusy: () => !!activeAnim };
+})();
+
+// ==========================================
+// 4. 六軸感應 (傾斜與劇烈晃動音效)
+// ==========================================
+let tiltX = 0, tiltY = 0;
+let isUpsideDown = false, stillTime = 0;
+let lastAccel = { x: 0, y: 0, z: 0 };
+
+function onOrientation(e) {
+  tiltX = Math.max(-25, Math.min(25, (e.gamma || 0) * 0.9));
+  tiltY = Math.max(-25, Math.min(25, ((e.beta || 0) - 45) * 0.8));
+  isUpsideDown = ((e.beta || 0) < -25 || (e.beta || 0) > 155);
+}
+
+function onMotion(e) {
+  const acc = e.accelerationIncludingGravity || e.acceleration;
+  if (!acc) return;
+  const dx = Math.abs((acc.x || 0) - lastAccel.x);
+  const dy = Math.abs((acc.y || 0) - lastAccel.y);
+  const dz = Math.abs((acc.z || 0) - lastAccel.z);
+  const m = dx + dy + dz;
+
+  if (m > 18) {
+    EyePet.triggerAction('dizzy', 2800, 3);
+    Sound.wobble(); // 暈眩彈簧音！
+    if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+  }
+  if (m < 1.0) stillTime += 100; else stillTime = 0;
+  lastAccel = { x: acc.x || 0, y: acc.y || 0, z: acc.z || 0 };
+}
+
+// 點擊喚醒點：一次啟動 AudioContext、麥克風、六軸
+wakeDot.addEventListener('click', async (e) => {
+  e.stopPropagation();
+  initAudio();
+  setupSpeechRecognition();
+
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    try {
+      const resp = await DeviceOrientationEvent.requestPermission();
+      if (resp === 'granted') {
+        window.addEventListener('deviceorientation', onOrientation);
+      }
+    } catch (err) {}
+  } else {
+    window.addEventListener('deviceorientation', onOrientation);
+  }
+
+  if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+    try {
+      const resp = await DeviceMotionEvent.requestPermission();
+      if (resp === 'granted') {
+        window.addEventListener('devicemotion', onMotion);
+      }
+    } catch (err) {}
+  } else {
+    window.addEventListener('devicemotion', onMotion);
+  }
+
+  Sound.pop();
+  if (navigator.vibrate) navigator.vibrate(50);
+  wakeDot.style.display = 'none';
+  isAwake = true;
+  EyePet.triggerAction('star', 900, 2);
+});
+
+// ==========================================
+// 5. 手勢與對話監聽（雙擊 = 講話對話）
+// ==========================================
+let isDown = false, downAt = 0, strokeDist = 0, strokeVertical = 0;
+let lastPos = { x: 0, y: 0 };
+let tapCount = 0, tapTimer = 0, lastTapTime = 0;
+let isPetting = false;
+
+window.addEventListener('pointerdown', e => {
+  if (!isAwake || e.target === wakeDot) return;
+  stillTime = 0; isDown = true; downAt = performance.now();
+  strokeDist = 0; strokeVertical = 0;
+  lastPos = { x: e.clientX, y: e.clientY };
+
+  // 核心操作：快速「雙擊」螢幕 ➔ 啟動語音聆聽（開始對話！）
+  const now = performance.now();
+  if (now - lastTapTime < 300) {
+    if (recognition && !isSpeaking && !isListening) {
+      try { recognition.start(); } catch (err) {}
+    }
+  }
+  lastTapTime = now;
+});
+
+window.addEventListener('pointermove', e => {
+  if (!isDown) return;
+  stillTime = 0;
+  const dx = e.clientX - lastPos.x, dy = e.clientY - lastPos.y;
+  strokeDist += Math.hypot(dx, dy);
+  strokeVertical += Math.abs(dy);
+  lastPos = { x: e.clientX, y: e.clientY };
+
+  // 垂直抓癢 ➔ 嘰嘰笑聲 + (> <)
+  if (strokeVertical > 130 && Math.abs(dy) > 4) {
+    EyePet.triggerAction('laugh', 1600, 2);
+    Sound.happyBeep();
+    if (navigator.vibrate) navigator.vibrate(25);
+    strokeVertical = 0; return;
+  }
+
+  // 水平摸摸 ➔ 呼嚕聲 + 瞇眼
+  if (strokeDist > 55) {
+    if (!isPetting) {
+      Sound.purr();
+      isPetting = true;
+    }
+    if (performance.now() - downAt > 2200) {
+      EyePet.triggerAction('love', 2400, 2);
+      Sound.happyBeep();
+    }
+  }
+});
+
+const onPointerUp = () => {
+  if (!isDown) return;
+  isDown = false; stillTime = 0;
+  const heldTime = performance.now() - downAt;
+
+  if (isPetting) {
+    isPetting = false;
+    EyePet.triggerAction('pet_settle', 550, 1);
+    return;
+  }
+
+  // 單擊輕戳 ➔ 啵啵音 (Pop!)
+  if (heldTime < 300 && strokeDist < 25) {
+    tapCount++; tapTimer = 1200;
+    Sound.pop();
+    if (tapCount >= 4) {
+      EyePet.triggerAction('angry', 2400, 2);
+      Sound.buzz();
+      tapCount = 0;
+    }
+  }
+};
+window.addEventListener('pointerup', onPointerUp);
+window.addEventListener('pointercancel', onPointerUp);
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(100, now - lastTime); lastTime = now;
+
+  if (tapTimer > 0) {
+    tapTimer -= dt;
+    if (tapTimer <= 0) tapCount = 0;
+  }
+
+  const isStill = stillTime > 6500;
+  EyePet.update(dt, tiltX, tiltY, isUpsideDown, isStill);
+  EyePet.render(ctx);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
