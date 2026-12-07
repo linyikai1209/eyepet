@@ -3,8 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="EyePet">
 <title>EyePet</title>
 <style>
@@ -200,24 +198,15 @@ function speakBabyVoice(text, callback) {
   utter.onend = () => {
     isSpeaking = false;
     if (callback) callback();
-    setTimeout(safeStartListening, 450);
   };
   utter.onerror = () => {
     isSpeaking = false;
-    setTimeout(safeStartListening, 450);
   };
   window.speechSynthesis.speak(utter);
 }
 
-// 語音辨識與語意理解大腦（免按鈕自動持續聆聽）
+// 語音辨識（雙擊觸發單次聆聽，避免長期佔用 iOS 麥克風導致喇叭無聲）
 let recognition = null;
-function safeStartListening() {
-  if (!speechSupported || !recognition || micDenied || isSpeaking || isListening) return;
-  try {
-    recognition.start();
-  } catch (err) {}
-}
-
 function setupSpeechRecognition() {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRec) {
@@ -227,25 +216,28 @@ function setupSpeechRecognition() {
   speechSupported = true;
   recognition = new SpeechRec();
   recognition.lang = 'zh-TW';
-  recognition.continuous = true;
+  recognition.continuous = false;
   recognition.interimResults = false;
   recognition.maxAlternatives = 1;
 
   recognition.onstart = () => {
     isListening = true;
+    Sound.listen();
+    EyePet.triggerAction('listen_wave', 4000, 2);
   };
 
   recognition.onresult = e => {
     const lastIdx = e.results.length - 1;
     const speech = e.results[lastIdx][0].transcript.trim();
-    if (speech) handleDialogue(speech);
+    isListening = false;
+    try { recognition.stop(); } catch (err) {}
+    if (speech) {
+      setTimeout(() => handleDialogue(speech), 120);
+    }
   };
 
   recognition.onend = () => {
     isListening = false;
-    if (!isSpeaking && !micDenied) {
-      setTimeout(safeStartListening, 450);
-    }
   };
   recognition.onerror = e => {
     isListening = false;
@@ -254,8 +246,6 @@ function setupSpeechRecognition() {
       speechSupported = false;
     }
   };
-
-  safeStartListening();
 }
 
 const IDLE_PHRASES = [
@@ -626,14 +616,12 @@ window.addEventListener('touchend', () => {
   initHardwareOnce();
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   requestMotionPermissions();
-  safeStartListening();
 }, { passive: true });
 
 window.addEventListener('click', () => {
   initHardwareOnce();
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   requestMotionPermissions();
-  safeStartListening();
 });
 
 // 非 iOS 裝置可直接先綁定六軸感應
