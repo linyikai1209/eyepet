@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>FullScreen</key>
+			<true/>
+			<key>IgnoreManifestScope</key>
+			<true/>
+			<key>IsRemovable</key>
+			<true/>
+			<key>Label</key>
+			<string>EyePet</string>
+			<key>PayloadDescription</key>
+			<string>將 EyePet 加入至 iPhone 主畫面並以全螢幕開啟</string>
+			<key>PayloadDisplayName</key>
+			<string>EyePet Web Clip</string>
+			<key>PayloadIdentifier</key>
+			<string>com.eyepet.webclip.app</string>
+			<key>PayloadType</key>
+			<string>com.apple.webClip.managed</string>
+			<key>PayloadUUID</key>
+			<string>6D5E4C3B-2A1F-4E8D-9C7B-1A2B3C4D5E6F</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>Precomposed</key>
+			<true/>
+			<key>URL</key>
+			<string>https://linyikai1209.github.io/eyepet/</string>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>EyePet 電子萌寵全螢幕桌面描述檔</string>
+	<key>PayloadDisplayName</key>
+	<string>EyePet</string>
+	<key>PayloadIdentifier</key>
+	<string>com.eyepet.profile</string>
+	<key>PayloadOrganization</key>
+	<string>EyePet</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>A1B2C3D4-E5F6-4789-ABCD-EF0123456789</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>
