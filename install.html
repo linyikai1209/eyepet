@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>安裝 EyePet 描述檔</title>
+<style>
+  body {
+    margin: 0; min-height: 100vh; background: #000; color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", sans-serif;
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+  }
+  .card {
+    max-width: 360px; width: 100%; background: #111; border: 1px solid #222;
+    border-radius: 20px; padding: 28px 22px; text-align: center;
+  }
+  h1 { font-size: 22px; margin: 0 0 10px; color: #00E5FF; }
+  p { font-size: 14px; color: #bbb; line-height: 1.6; margin: 0 0 20px; }
+  a.btn {
+    display: inline-block; width: 100%; padding: 14px 18px; border-radius: 14px;
+    background: #00E5FF; color: #000; font-weight: 700; font-size: 16px;
+    text-decoration: none;
+  }
+  .steps { text-align: left; margin-top: 20px; font-size: 13px; color: #888; line-height: 1.7; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>EyePet 一鍵安裝</h1>
+    <p>若沒有自動跳出「下載設定描述檔」提示，請點擊下方按鈕。</p>
+    <a class="btn" href="./EyePet.mobileconfig">下載 EyePet 描述檔</a>
+    <div class="steps">
+      1. 點擊「允許」下載描述檔<br>
+      2. 開啟 iPhone「設定」→「已下載的描述檔」<br>
+      3. 點選右上角「安裝」（安裝完成後待安裝提示會自動消失，桌面即會出現 EyePet）
+    </div>
+  </div>
+  <script>
+    setTimeout(() => { window.location.href = "./EyePet.mobileconfig"; }, 300);
+  </script>
+</body>
+</html>
